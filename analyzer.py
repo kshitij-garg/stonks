@@ -6,6 +6,8 @@ import logging
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 
+from market_providers import fetch_chart_data
+
 logger = logging.getLogger("analyzer")
 
 _MAX_CACHE_ENTRIES = 256
@@ -69,35 +71,18 @@ class MarketAnalyzer:
         if cached is not None:
             return cached
 
-        url = f"https://query1.finance.yahoo.com/v8/finance/chart/{ticker}?range=1y&interval=1d"
         try:
-            r = requests.get(url, headers=self.headers, timeout=8)
-            if r.status_code != 200:
+            chart = fetch_chart_data(self.session, ticker, headers=self.headers, timeout=8)
+            if not chart:
                 return None
-            res = r.json()
-            if not res.get("chart", {}).get("result"):
-                return None
-            data = res["chart"]["result"][0]
-            meta = data.get("meta", {})
-            quotes = data.get("indicators", {}).get("quote", [{}])[0]
-
-            # Align OHLC bars together so missing candles never misalign highs/lows/closes
-            raw_closes = quotes.get("close", [])
-            raw_highs = quotes.get("high", [])
-            raw_lows = quotes.get("low", [])
-            closes, highs, lows = [], [], []
-            for h, l, c in zip(raw_highs, raw_lows, raw_closes):
-                if c is None:
-                    continue
-                closes.append(float(c))
-                highs.append(float(h) if h is not None else float(c))
-                lows.append(float(l) if l is not None else float(c))
-
+            closes = chart["closes"]
+            highs = chart["highs"]
+            lows = chart["lows"]
             if not closes:
                 return None
 
-            current_price = float(meta.get("regularMarketPrice") or closes[-1])
-            prev_close = meta.get("chartPreviousClose") or meta.get("previousClose")
+            current_price = float(chart["current_price"])
+            prev_close = chart.get("prev_close")
             day_chg_pct = None
             if len(closes) >= 2 and closes[-2] > 0:
                 day_chg_pct = round(((current_price - closes[-2]) / closes[-2]) * 100.0, 2)
@@ -124,8 +109,8 @@ class MarketAnalyzer:
                 rsi = 50.0
 
             # 52w High / Low
-            w52_high = float(meta.get("fiftyTwoWeekHigh") or (max(highs[-252:]) if highs else current_price))
-            w52_low = float(meta.get("fiftyTwoWeekLow") or (min(lows[-252:]) if lows else current_price))
+            w52_high = float(chart.get("w52_high") or (max(highs[-252:]) if highs else current_price))
+            w52_low = float(chart.get("w52_low") or (min(lows[-252:]) if lows else current_price))
             pct_from_high = ((current_price - w52_high) / w52_high * 100.0) if w52_high else 0.0
             pct_from_low = ((current_price - w52_low) / w52_low * 100.0) if w52_low else 0.0
 
@@ -179,6 +164,7 @@ class MarketAnalyzer:
                 "support": round(support, 2),
                 "resistance": round(resistance, 2),
                 "trend": trend,
+                "source": chart.get("source", "yahoo"),
             }
             self._cache_set(cache_key, result)
             return result
@@ -193,8 +179,9 @@ class MarketAnalyzer:
             return cached
 
         crumb = self._get_crumb()
-        crumb_param = f"&crumb={crumb}" if crumb else ""
-        url = f"https://query2.finance.yahoo.com/v10/finance/quoteSummary/{ticker}?modules=defaultKeyStatistics,financialData,summaryDetail,recommendationTrend{crumb_param}"
+        encoded_ticker = requests.utils.quote(ticker, safe="")
+        crumb_param = f"&crumb={requests.utils.quote(crumb, safe='')}" if crumb else ""
+        url = f"https://query2.finance.yahoo.com/v10/finance/quoteSummary/{encoded_ticker}?modules=defaultKeyStatistics,financialData,summaryDetail,recommendationTrend{crumb_param}"
         try:
             r = self.session.get(url, headers=self.headers, timeout=8)
             if r.status_code != 200:
@@ -257,7 +244,7 @@ class MarketAnalyzer:
             query_term = " ".join(words[:3]) if words else fund_name
             url = f"https://api.mfapi.in/mf/search?q={requests.utils.quote(query_term)}"
 
-            r = requests.get(url, timeout=2.5)
+            r = self.session.get(url, timeout=2.5)
             if r.status_code != 200:
                 return self._fallback_mf_data(fund_name, expected_ltp, cache_key)
             results = r.json()
@@ -287,7 +274,7 @@ class MarketAnalyzer:
                 if not sc:
                     continue
                 try:
-                    d_res = requests.get(f"https://api.mfapi.in/mf/{sc}", timeout=2.0)
+                    d_res = self.session.get(f"https://api.mfapi.in/mf/{sc}", timeout=2.0)
                     if d_res.status_code == 200:
                         d_data = d_res.json()
                         nav_data = d_data.get("data", [])

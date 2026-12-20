@@ -27,7 +27,7 @@ do
         exit 1
     fi
 
-    FORBIDDEN=$(git log "$RANGE" --name-only --oneline 2>/dev/null | grep -E '\.(xlsx|xls|xlsm|ods|tsv|bak|pem|key|pfx|pkcs12|bundle|tar\.gz|zip|7z|db|sqlite|sqlite3|db-wal|db-shm)$|^\.env(\..+)?$|(credentials|client_secret|token|manual_prices|ignore_symbols)\.json$|\.local\.json$|^data/(tradebook|cache|uploads)/')
+    FORBIDDEN=$(git log "$RANGE" --name-only --oneline 2>/dev/null | grep -v '^\.env\.example$' | grep -E '\.(xlsx|xls|xlsm|ods|tsv|bak|pem|key|pfx|pkcs12|bundle|tar\.gz|zip|7z|db|sqlite|sqlite3|db-wal|db-shm)$|^\.env(\..+)?$|(credentials|client_secret|token|manual_prices|ignore_symbols)\.json$|\.local\.json$|^data/(tradebook|cache|uploads)/')
     if [ -n "$FORBIDDEN" ]; then
         echo "================================================================"
         echo "[SECURITY VIOLATION] Push blocked! Commits contain forbidden files:"

@@ -9,6 +9,7 @@ from flask import Flask, request, jsonify, send_from_directory, Response
 
 from csv_parser import parse_holdings_csv
 from analyzer import MarketAnalyzer
+from market_providers import get_provider_status, load_dotenv_file
 from rebalancer import PortfolioRebalancer, STRATEGIES
 import recommender
 import backtester
@@ -25,6 +26,7 @@ app = Flask(__name__, static_folder="static", static_url_path="")
 
 # File paths (all user data strictly quarantined inside git-ignored paths)
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+load_dotenv_file(os.path.join(BASE_DIR, ".env"))
 DATA_DIR = os.path.join(BASE_DIR, "data")
 UPLOADS_DIR = os.path.join(DATA_DIR, "uploads")
 os.makedirs(UPLOADS_DIR, exist_ok=True)
@@ -413,6 +415,12 @@ def reset_portfolio():
     except Exception as e:
         logger.error(f"Reset error: {e}")
         return jsonify({"success": False, "error": str(e)}), 500
+
+
+@app.route("/api/provider", methods=["GET"])
+def provider_status():
+    """Return active market-data provider order and boolean config flags (never keys)."""
+    return jsonify({"success": True, **get_provider_status()})
 
 
 @app.route("/api/rebalance", methods=["POST"])

@@ -4,7 +4,7 @@
 echo "Running security & privacy pre-commit check..."
 
 # 1. Check for forbidden file extensions and local config names
-FORBIDDEN_FILES=$(git diff --cached --name-only | grep -E '\.(xlsx|xls|xlsm|ods|tsv|bak|pem|key|pfx|pkcs12|bundle|tar\.gz|zip|7z|db|sqlite|sqlite3|db-wal|db-shm)$|^\.env(\..+)?$|(credentials|client_secret|token|manual_prices|ignore_symbols)\.json$|\.local\.json$|^data/(tradebook|cache|uploads)/')
+FORBIDDEN_FILES=$(git diff --cached --name-only | grep -v '^\.env\.example$' | grep -E '\.(xlsx|xls|xlsm|ods|tsv|bak|pem|key|pfx|pkcs12|bundle|tar\.gz|zip|7z|db|sqlite|sqlite3|db-wal|db-shm)$|^\.env(\..+)?$|(credentials|client_secret|token|manual_prices|ignore_symbols)\.json$|\.local\.json$|^data/(tradebook|cache|uploads)/')
 
 if [ -n "$FORBIDDEN_FILES" ]; then
     echo "================================================================"

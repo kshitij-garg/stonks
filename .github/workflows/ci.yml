@@ -26,4 +26,4 @@ jobs:
 
       - name: Run Offline Test Suites
         run: |
-          python -m unittest test_recommendations_backtest.py test_tradebook.py -v
+          python -m unittest test_recommendations_backtest.py test_tradebook.py test_market_providers.py -v
