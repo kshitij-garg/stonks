@@ -1,0 +1,1108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>QuantRebalance | Financial Times Edition Portfolio Engine</title>
+  <meta name="description" content="Financial Times styled institutional portfolio rebalancer, technical indicator analyzer, and fundamental consensus price target engine for Indian equities, ETFs, and mutual funds.">
+  <!-- Google Fonts: Newsreader (Serif), Playfair Display, Inter (UI), JetBrains Mono (Tabular Figures) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Playfair+Display:wght@600;700;800;900&display=swap" rel="stylesheet">
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="ft-paper-theme">
+  <!-- Top FT Masthead Border -->
+  <div class="ft-top-stripe"></div>
+
+  <!-- Navigation / Masthead Header -->
+  <header class="navbar">
+    <div class="nav-container">
+      <div class="brand-area">
+        <div class="ft-edition-tag">FINANCIAL TIMES STYLE EDITION &bull; DALAL STREET & NSE</div>
+        <div class="brand-title-row">
+          <h1 class="brand-name">Quant<span class="ft-accent">Rebalance</span></h1>
+          <span class="brand-badge">PORTFOLIO INTELLIGENCE</span>
+        </div>
+        <div class="brand-subtitle">Institutional Asset Allocation, Quantitative Scoring & Tax-Efficient Rebalancing</div>
+      </div>
+
+      <div class="masthead-controls">
+        <div class="market-status-badge">
+          <span class="pulse-indicator"></span>
+          <span class="status-title">NSE / BSE LIVE MARKET</span>
+          <span class="sync-time" id="last-sync-time">Synced: Today 09:30 IST</span>
+        </div>
+
+          <!-- Statement File Switcher -->
+          <div class="file-switcher-wrapper">
+            <button class="btn btn-file-switcher" id="btn-file-switcher-toggle" type="button" title="Switch between active portfolio statements">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+              </svg>
+              <span class="file-switcher-name" id="active-file-label">sample_holdings.csv</span>
+              <span class="file-switcher-arrow">▾</span>
+            </button>
+            <div class="file-switcher-dropdown" id="file-switcher-dropdown">
+              <div class="file-dropdown-header">
+                <span class="font-serif">PORTFOLIO STATEMENTS</span>
+                <span class="file-dropdown-badge" id="file-count-badge">2 Files</span>
+              </div>
+              <div class="file-dropdown-list" id="file-dropdown-list">
+                <!-- Injected via JS -->
+              </div>
+              <div class="file-dropdown-footer">
+                <button class="btn btn-ft-primary btn-xs btn-block" id="btn-dropdown-upload-trigger">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 5v14M5 12h14"></path>
+                  </svg>
+                  <span>Upload New Statement CSV</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Theme Switcher -->
+          <button class="btn btn-ft-toggle" id="btn-theme-toggle" title="Toggle between FT Classic Salmon Paper and FT Dark Night Edition">
+            <span id="theme-toggle-icon">🌙</span>
+            <span id="theme-toggle-text">FT Dark Edition</span>
+          </button>
+
+          <button class="btn btn-secondary btn-sm" id="btn-refresh-data" title="Refresh Live Market Data">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M23 4v6h-6M1 20v-6h6"></path>
+              <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+            </svg>
+            <span>Refresh Quotes</span>
+          </button>
+
+          <button class="btn btn-ft-primary btn-sm" id="btn-open-upload-modal">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"></path>
+            </svg>
+            <span>Upload Daily CSV</span>
+          </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="main-container">
+    <!-- Top Editorial KPI Section -->
+    <section class="kpi-grid">
+      <div class="kpi-card" id="card-total-val">
+        <div class="kpi-header">
+          <span class="kpi-label">PORTFOLIO VALUATION</span>
+          <span class="kpi-badge badge-neutral" id="kpi-day-badge">—</span>
+        </div>
+        <div class="kpi-value-row">
+          <span class="kpi-main-number font-serif" id="kpi-total-val">—</span>
+          <span class="kpi-subtext" id="kpi-day-pnl">Loading...</span>
+        </div>
+        <div class="kpi-meta-line">Updated via automated live market feeds</div>
+      </div>
+
+      <div class="kpi-card" id="card-pnl">
+        <div class="kpi-header">
+          <span class="kpi-label">TOTAL UNREALIZED P&L</span>
+          <span class="kpi-badge badge-neutral" id="kpi-pnl-pct">—</span>
+        </div>
+        <div class="kpi-value-row">
+          <span class="kpi-main-number font-serif" id="kpi-pnl-val">—</span>
+          <span class="kpi-subtext">Invested Cost: <strong id="kpi-invested-val">—</strong></span>
+        </div>
+        <div class="kpi-meta-line">Across Equities, ETFs & Mutual Funds</div>
+      </div>
+
+      <div class="kpi-card" id="card-dry-powder">
+        <div class="kpi-header">
+          <span class="kpi-label">LIQUID ARBITRAGE BUFFER</span>
+          <span class="kpi-badge badge-claret" id="kpi-cash-pct">—</span>
+        </div>
+        <div class="kpi-value-row">
+          <span class="kpi-main-number font-serif text-claret" id="kpi-cash-val">—</span>
+          <span class="kpi-subtext">Arbitrage / Liquid Reserve (Dry Powder)</span>
+        </div>
+        <div class="kpi-meta-line">Tax-efficient deployable capital</div>
+      </div>
+
+      <div class="kpi-card" id="card-rebalance-health">
+        <div class="kpi-header">
+          <span class="kpi-label">REBALANCE ALPHA STATUS</span>
+          <span class="kpi-badge badge-amber" id="kpi-opp-badge">—</span>
+        </div>
+        <div class="kpi-value-row">
+          <span class="kpi-main-number font-serif text-teal" id="kpi-health-status">Ready</span>
+          <span class="kpi-subtext">Deployable without selling equities</span>
+        </div>
+        <div class="kpi-meta-line">Tax Drag: 0% under smart inflow</div>
+      </div>
+    </section>
+
+    <!-- Main Navigation Tabs -->
+    <nav class="view-tabs-wrapper">
+      <div class="view-tabs" role="tablist">
+        <button class="tab-btn active" id="tab-btn-summary" data-view="view-summary" role="tab" aria-selected="true">
+          <span>Executive Summary & Condensed Dashboard</span>
+          <span class="tab-pill-action badge-neutral" id="badge-condensed-summary">Condensed</span>
+        </button>
+
+        <button class="tab-btn" id="tab-btn-holdings" data-view="view-holdings" role="tab" aria-selected="false">
+          <span>Holdings & Technical Scores</span>
+          <span class="tab-pill-count" id="badge-total-holdings">22</span>
+        </button>
+
+        <button class="tab-btn" id="tab-btn-rebalance" data-view="view-rebalance" role="tab" aria-selected="false">
+          <span>Rebalancing Engine & Execution Orders</span>
+          <span class="tab-pill-action" id="badge-action-orders">7 Orders</span>
+        </button>
+
+        <button class="tab-btn" id="tab-btn-allocation" data-view="view-allocation" role="tab" aria-selected="false">
+          <span>Strategic Asset Allocation & Drift</span>
+        </button>
+
+        <button class="tab-btn" id="tab-btn-backtest" data-view="view-backtest" role="tab" aria-selected="false">
+          <span>Strategy Lab & Backtesting</span>
+          <span class="tab-pill-action badge-success" id="badge-top-strategy">Backtest</span>
+        </button>
+
+        <button class="tab-btn" id="tab-btn-tradebook" data-view="view-tradebook" role="tab" aria-selected="false">
+          <span>Performance &amp; Ledger (TWR / XIRR)</span>
+          <span class="tab-pill-action badge-neutral" id="badge-tradebook-status">FIFO</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- VIEW 0: EXECUTIVE SUMMARY & CONDENSED DASHBOARD -->
+    <section class="view-content active" id="view-summary">
+      <!-- Summary Editorial Header Strip -->
+      <div class="summary-editorial-strip">
+        <div class="summary-title-area">
+          <div class="section-tag font-mono">FINANCIAL TIMES INSTITUTIONAL PORTFOLIO INTELLIGENCE</div>
+          <h2 class="summary-headline font-serif">Executive Portfolio Summary & Condensed Dashboard</h2>
+          <div class="summary-subline">Condensed Dalal Street overview • Real-time asset drift, priority orders, and factor conviction</div>
+        </div>
+        <div class="summary-statement-badge" id="summary-active-badge">
+          <span class="statement-dot"></span>
+          <span class="statement-label font-mono" id="summary-file-badge-text">ACTIVE: sample_holdings.csv</span>
+        </div>
+      </div>
+
+      <!-- Condensed Quick Stats Grid -->
+      <div class="condensed-stats-grid">
+        <div class="condensed-stat-card">
+          <div class="stat-meta">PORTFOLIO VALUATION</div>
+          <div class="stat-value font-serif" id="sum-stat-val">₹0</div>
+          <div class="stat-sub" id="sum-stat-day">+₹0 (0.0%) today</div>
+        </div>
+        <div class="condensed-stat-card">
+          <div class="stat-meta">INVESTED CAPITAL</div>
+          <div class="stat-value font-serif" id="sum-stat-invested">₹0</div>
+          <div class="stat-sub">Across Equities, ETFs & MFs</div>
+        </div>
+        <div class="condensed-stat-card">
+          <div class="stat-meta">UNREALIZED NET P&L</div>
+          <div class="stat-value font-serif" id="sum-stat-pnl">₹0</div>
+          <div class="stat-sub" id="sum-stat-pnl-pct">+0.0% overall gain</div>
+        </div>
+        <div class="condensed-stat-card">
+          <div class="stat-meta">LIQUID DRY POWDER</div>
+          <div class="stat-value font-serif text-claret" id="sum-stat-cash">₹0</div>
+          <div class="stat-sub" id="sum-stat-cash-pct">0.0% in Arbitrage Buffer</div>
+        </div>
+        <div class="condensed-stat-card">
+          <div class="stat-meta">ACTIVE POSITIONS</div>
+          <div class="stat-value font-serif" id="sum-stat-holdings">0</div>
+          <div class="stat-sub" id="sum-stat-classes">5 Asset Classes</div>
+        </div>
+        <div class="condensed-stat-card">
+          <div class="stat-meta">TOP STRATEGY ALPHA</div>
+          <div class="stat-value font-serif text-success" id="sum-stat-strat">—</div>
+          <div class="stat-sub" id="sum-stat-strat-sub">Dynamic Weight: —</div>
+        </div>
+      </div>
+
+      <!-- Condensed Asset Class Drift & Target Progress Matrix -->
+      <div class="condensed-panel">
+        <div class="condensed-panel-header">
+          <div>
+            <h3 class="font-serif">Asset Class Allocation Drift & Rebalance Posture</h3>
+            <span class="editorial-sub">Current distribution vs target weights under the recommended institutional strategy.</span>
+          </div>
+          <span class="badge badge-neutral font-mono" id="sum-strategy-name">Strategic Core-Satellite</span>
+        </div>
+        <div class="condensed-drift-grid" id="sum-drift-bars">
+          <!-- Injected via JS -->
+        </div>
+      </div>
+
+      <!-- Two-Column High-Density Condensed Layout -->
+      <div class="summary-two-col">
+        <!-- Left: Actionable Rebalance Orders Condensed -->
+        <div class="condensed-panel">
+          <div class="condensed-panel-header">
+            <div>
+              <h3 class="font-serif">Priority Execution Orders</h3>
+              <span class="editorial-sub">High-conviction BUY, cash deployment, and harvest orders.</span>
+            </div>
+            <button class="btn btn-secondary btn-xs" id="btn-goto-rebalance">
+              Full Rebalance Studio →
+            </button>
+          </div>
+
+          <div class="table-responsive">
+            <table class="condensed-table" id="sum-orders-table">
+              <thead>
+                <tr>
+                  <th>ACTION</th>
+                  <th>INSTRUMENT</th>
+                  <th class="text-right">UNITS</th>
+                  <th class="text-right">PRICE</th>
+                  <th class="text-right">ORDER AMOUNT</th>
+                  <th class="text-center">TARGET 1</th>
+                  <th class="text-center">STOP LOSS</th>
+                  <th class="text-center">PRIORITY</th>
+                </tr>
+              </thead>
+              <tbody id="sum-orders-tbody">
+                <!-- Injected via JS -->
+              </tbody>
+            </table>
+          </div>
+
+          <div class="condensed-table-footer" id="sum-orders-summary-bar">
+            <!-- Injected via JS -->
+          </div>
+        </div>
+
+        <!-- Right: Conviction Buys, Gainers & Laggards -->
+        <div class="condensed-panel">
+          <div class="condensed-panel-header">
+            <div>
+              <h3 class="font-serif">Dalal Street Conviction & Extremes</h3>
+              <span class="editorial-sub">Oversold dip accumulation, momentum compounders, and drawdown watch.</span>
+            </div>
+          </div>
+
+          <div class="extremes-wrapper">
+            <!-- Section 1: High Conviction Oversold Dips -->
+            <div class="extreme-group">
+              <div class="extreme-group-title text-danger">
+                <span>🔥 OVERSOLD QUALITY & HIGH-CONVICTION BUYS</span>
+                <span class="font-mono" id="sum-count-oversold">0 Assets</span>
+              </div>
+              <div class="extreme-pills" id="sum-pills-oversold">
+                <!-- Injected via JS -->
+              </div>
+            </div>
+
+            <!-- Section 2: Top Gainers -->
+            <div class="extreme-group">
+              <div class="extreme-group-title text-success">
+                <span>▲ TOP PORTFOLIO GAINERS (NET RETURN %)</span>
+                <span class="font-mono" id="sum-count-gainers">Top 4</span>
+              </div>
+              <div class="extreme-pills" id="sum-pills-gainers">
+                <!-- Injected via JS -->
+              </div>
+            </div>
+
+            <!-- Section 3: Deepest Pullbacks / Drawdowns -->
+            <div class="extreme-group">
+              <div class="extreme-group-title text-warning">
+                <span>▼ PORTFOLIO DRAWDOWN / DIP WATCH</span>
+                <span class="font-mono" id="sum-count-laggards">Top 4</span>
+              </div>
+              <div class="extreme-pills" id="sum-pills-laggards">
+                <!-- Injected via JS -->
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Condensed Asset Class Tabular Breakdown -->
+      <div class="condensed-panel">
+        <div class="condensed-panel-header">
+          <div>
+            <h3 class="font-serif">Condensed Asset Class Distribution & P&L Matrix</h3>
+            <span class="editorial-sub">Portfolio composition across Equities, Index & Sectoral ETFs, Mutual Funds, Commodities, and Cash.</span>
+          </div>
+        </div>
+
+        <div class="table-responsive">
+          <table class="condensed-table" id="sum-breakdown-table">
+            <thead>
+              <tr>
+                <th>ASSET CLASS</th>
+                <th class="text-center">ASSETS</th>
+                <th class="text-right">INVESTED COST</th>
+                <th class="text-right">CURRENT VALUE</th>
+                <th class="text-right">NET UNREALIZED P&L</th>
+                <th class="text-right">CURRENT WEIGHT</th>
+                <th class="text-right">STRATEGIC TARGET</th>
+                <th class="text-center">DRIFT POSTURE</th>
+              </tr>
+            </thead>
+            <tbody id="sum-breakdown-tbody">
+              <!-- Injected via JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 1: HOLDINGS & TECHNICAL SCORES -->
+    <section class="view-content" id="view-holdings">
+      <!-- Recommendation Category Isolation Cards -->
+      <div class="category-focus-container">
+        <div class="category-focus-title">
+          <span class="editorial-label">RECOMMENDATION CATEGORIES & STRATEGIC THEMES</span>
+          <span class="editorial-sub">Click any card to isolate and inspect specific holdings</span>
+        </div>
+        
+        <div class="category-cards-grid" id="category-cards-grid">
+          <!-- Populated Dynamically via JS -->
+        </div>
+      </div>
+
+      <!-- Filter & Sort Toolbar -->
+      <div class="filter-toolbar">
+        <div class="filter-left-group">
+          <!-- Asset Class Filter Chips -->
+          <div class="filter-categories" id="category-filter-buttons">
+            <button class="category-chip active" data-category="all">All Holdings</button>
+            <button class="category-chip" data-category="Direct Equities">Equities</button>
+            <button class="category-chip" data-category="Index & Sectoral ETFs">ETFs</button>
+            <button class="category-chip" data-category="Mutual Funds">Mutual Funds</button>
+            <button class="category-chip" data-category="Commodities">Commodities</button>
+            <button class="category-chip" data-category="Arbitrage / Cash">Arbitrage Cash</button>
+          </div>
+
+          <!-- Quick Isolation Chips -->
+          <div class="quick-isolation-chips">
+            <button class="isolation-chip chip-oversold" id="chip-filter-oversold" data-filter="oversold">
+              🔥 Oversold Dips (RSI ≤ 32)
+            </button>
+            <button class="isolation-chip chip-strong-buy" id="chip-filter-strong-buy" data-filter="strong_buy">
+              ⭐ Strong Buys Only
+            </button>
+            <button class="isolation-chip chip-gainers" id="chip-filter-gainers" data-filter="gainers">
+              ▲ Gainers Only
+            </button>
+            <button class="isolation-chip chip-laggards" id="chip-filter-laggards" data-filter="laggards">
+              ▼ Drawdowns Only
+            </button>
+          </div>
+        </div>
+
+        <div class="filter-right-group">
+          <!-- Search Box -->
+          <div class="search-input-wrapper">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input type="text" id="holding-search-input" placeholder="Search ticker, name, or theme...">
+            <button class="clear-search-btn" id="btn-clear-search" style="display: none;">&times;</button>
+          </div>
+
+          <!-- View Mode Toggle: Grouped vs Flat -->
+          <div class="view-mode-toggle">
+            <button class="view-mode-btn" id="btn-mode-grouped" data-mode="grouped" title="Group by Recommendation Category">
+              📑 Grouped
+            </button>
+            <button class="view-mode-btn active" id="btn-mode-flat" data-mode="flat" title="Flat Sortable Table">
+              📋 Flat Table
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Active Filter Banner (Visible when isolated) -->
+      <div class="active-filter-banner" id="active-filter-banner" style="display: none;">
+        <span id="active-filter-text">Isolating selected holdings</span>
+        <button class="btn-reset-filters" id="btn-reset-filters">Clear Filter ✕</button>
+      </div>
+
+      <!-- Holdings Table Container -->
+      <div class="table-responsive">
+        <table class="holdings-table" id="holdings-data-table">
+          <thead>
+            <tr>
+              <th class="sortable-th" data-sort="instrument">
+                <div class="th-content">
+                  <span>INSTRUMENT & CATEGORY</span>
+                  <span class="sort-icon" id="sort-icon-instrument">↕</span>
+                </div>
+              </th>
+              <th class="sortable-th text-right" data-sort="qty">
+                <div class="th-content justify-end">
+                  <span>QTY & COST</span>
+                  <span class="sort-icon" id="sort-icon-qty">↕</span>
+                </div>
+              </th>
+              <th class="sortable-th text-right" data-sort="ltp">
+                <div class="th-content justify-end">
+                  <span>LTP / NAV</span>
+                  <span class="sort-icon" id="sort-icon-ltp">↕</span>
+                </div>
+              </th>
+              <th class="sortable-th text-right" data-sort="val">
+                <div class="th-content justify-end">
+                  <span>CURRENT VALUE</span>
+                  <span class="sort-icon" id="sort-icon-val">▼</span>
+                </div>
+              </th>
+              <th class="sortable-th text-right" data-sort="pnl">
+                <div class="th-content justify-end">
+                  <span>UNREALIZED P&L</span>
+                  <span class="sort-icon" id="sort-icon-pnl">↕</span>
+                </div>
+              </th>
+              <th class="sortable-th text-center" data-sort="rsi">
+                <div class="th-content justify-center">
+                  <span>TECHNICAL & RSI</span>
+                  <span class="sort-icon" id="sort-icon-rsi">↕</span>
+                </div>
+              </th>
+              <th class="sortable-th text-center" data-sort="upside">
+                <div class="th-content justify-center">
+                  <span>VALUATION & UPSIDE</span>
+                  <span class="sort-icon" id="sort-icon-upside">↕</span>
+                </div>
+              </th>
+              <th class="sortable-th text-center" data-sort="score">
+                <div class="th-content justify-center">
+                  <span>SCORE & RATING</span>
+                  <span class="sort-icon" id="sort-icon-score">↕</span>
+                </div>
+              </th>
+              <th class="text-center">
+                <span>SWING TARGET & SL</span>
+              </th>
+              <th class="text-center">
+                <span>INSPECT</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody id="holdings-tbody">
+            <!-- Dynamic Rows Injected by JS -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- VIEW 2: REBALANCING ENGINE & SIMULATOR -->
+    <section class="view-content" id="view-rebalance">
+      <div class="rebalance-dashboard-layout">
+        <!-- Rebalance Controls Panel -->
+        <aside class="rebalance-controls">
+          <div class="panel-section-title">
+            <h2 class="panel-h2 font-serif">Rebalancing Parameters</h2>
+            <div class="panel-h2-sub">Institutional asset allocation and strategic drift control</div>
+          </div>
+
+          <!-- Strategy Selection -->
+          <div class="control-group">
+            <label class="control-label">Allocation Strategy Model</label>
+            <div class="strategy-selector-cards" id="strategy-cards-container">
+              <div class="strategy-card selected" data-strategy="core_satellite">
+                <div class="strategy-header">
+                  <span class="strategy-title">Strategic Core-Satellite</span>
+                  <span class="chip-recommended">Recommended</span>
+                </div>
+                <p class="strategy-desc">40% Core (Bluechip Equities + Index ETFs), 25% Satellite Growth Alpha, 10% Gold/Silver Hedge, 25% Arbitrage Buffer.</p>
+              </div>
+
+              <div class="strategy-card" data-strategy="balanced_growth">
+                <div class="strategy-header">
+                  <span class="strategy-title">Aggressive Growth</span>
+                </div>
+                <p class="strategy-desc">55% Equities & ETFs, 25% Active Mutual Funds, 10% Commodities, 10% Cash Buffer.</p>
+              </div>
+
+              <div class="strategy-card" data-strategy="wealth_preservation">
+                <div class="strategy-header">
+                  <span class="strategy-title">Capital Preservation</span>
+                </div>
+                <p class="strategy-desc">40% Liquid Arbitrage Cash Buffer, 15% Precious Metals, 45% High-Quality Bluechip Assets.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Execution Mode Toggle -->
+          <div class="control-group">
+            <label class="control-label">Tax-Efficient Execution Mode</label>
+            <div class="mode-toggle-group">
+              <button class="mode-toggle-btn active" id="btn-mode-smart" data-mode="smart_inflow">
+                <strong>Smart Cash Inflow Deployment</strong>
+                <span>Deploy from Arbitrage Reserve (Zero Capital Gains Tax)</span>
+              </button>
+              <button class="mode-toggle-btn" id="btn-mode-full" data-mode="full_rebalance">
+                <strong>Full Two-Way Rebalance</strong>
+                <span>Trim Overweight Positions + Buy Underweight</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Fresh Capital Inflow Slider -->
+          <div class="control-group">
+            <div class="slider-label-row">
+              <label class="control-label">Fresh Capital Injection (SIP / Cash)</label>
+              <span class="slider-val text-teal font-mono font-bold" id="lbl-fresh-capital">₹0</span>
+            </div>
+            <input type="range" class="range-slider" id="slider-fresh-capital" min="0" max="2000000" step="25000" value="0">
+            <div class="slider-ticks font-mono">
+              <span>₹0</span>
+              <span>₹5 Lakhs</span>
+              <span>₹10 Lakhs</span>
+              <span>₹20 Lakhs</span>
+            </div>
+          </div>
+
+          <!-- Tolerance Band Slider -->
+          <div class="control-group">
+            <div class="slider-label-row">
+              <label class="control-label">Tolerance Drift Band</label>
+              <span class="slider-val text-amber font-mono font-bold" id="lbl-tolerance">±3.0%</span>
+            </div>
+            <input type="range" class="range-slider" id="slider-tolerance" min="1" max="8" step="0.5" value="3">
+            <span class="helper-text">Trades trigger only when asset drift exceeds this band to prevent excessive turnover.</span>
+          </div>
+
+          <!-- Trigger Button -->
+          <button class="btn btn-ft-primary btn-block btn-lg" id="btn-calculate-rebalance">
+            <span>Run Rebalance Simulation</span>
+          </button>
+        </aside>
+
+        <!-- Rebalance Order Execution Sheet -->
+        <div class="rebalance-orders-panel">
+          <div class="orders-header-row">
+            <div>
+              <h2 class="panel-main-title font-serif">Actionable Order Execution Sheet</h2>
+              <p class="panel-subtitle">Calculated orders prioritized by quantitative score, technical RSI pullbacks, and consensus upside.</p>
+            </div>
+            <div class="order-action-buttons">
+              <button class="btn btn-outline btn-sm" id="btn-copy-orders">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                </svg>
+                <span>Copy Orders</span>
+              </button>
+              <button class="btn btn-secondary btn-sm" id="btn-export-orders-csv">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"></path>
+                </svg>
+                <span>Export CSV</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Orders Summary Bar -->
+          <div class="orders-summary-cards" id="orders-summary-container">
+            <!-- Populated via JS -->
+          </div>
+
+          <!-- Orders Table -->
+          <div class="table-responsive">
+            <table class="orders-table" id="orders-data-table">
+              <thead>
+                <tr>
+                  <th>ACTION</th>
+                  <th>INSTRUMENT & THEME</th>
+                  <th>ASSET CLASS</th>
+                  <th class="text-right">CURRENT VAL</th>
+                  <th class="text-right">TARGET VAL</th>
+                  <th class="text-right">LTP</th>
+                  <th class="text-center">ORDER UNITS</th>
+                  <th class="text-right">ORDER AMOUNT</th>
+                  <th class="text-center">PRIORITY</th>
+                  <th class="text-center">SWING T1 & T2</th>
+                </tr>
+              </thead>
+              <tbody id="orders-tbody">
+                <!-- Injected via JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: ASSET ALLOCATION & DRIFT MATRIX -->
+    <section class="view-content" id="view-allocation">
+      <div class="allocation-grid">
+        <!-- Doughnut Charts -->
+        <div class="chart-card">
+          <div class="panel-section-title">
+            <h3 class="font-serif">Current Asset Class Allocation</h3>
+          </div>
+          <div class="chart-container" style="height: 320px; position: relative;">
+            <canvas id="chart-current-allocation"></canvas>
+          </div>
+        </div>
+
+        <!-- Target Comparison Bar Chart -->
+        <div class="chart-card">
+          <div class="panel-section-title">
+            <h3 class="font-serif">Current vs Target Strategic Weights (%)</h3>
+          </div>
+          <div class="chart-container" style="height: 320px; position: relative;">
+            <canvas id="chart-drift-bars"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Drift Analysis Table -->
+      <div class="drift-table-panel">
+        <div class="panel-section-title">
+          <h3 class="font-serif">Asset Class Drift Matrix & Bounds</h3>
+        </div>
+        <div class="table-responsive">
+          <table class="drift-table" id="drift-data-table">
+            <thead>
+              <tr>
+                <th>ASSET CLASS</th>
+                <th class="text-right">CURRENT VALUE</th>
+                <th class="text-right">CURRENT WEIGHT</th>
+                <th class="text-right">TARGET WEIGHT</th>
+                <th class="text-right">TARGET VALUE</th>
+                <th class="text-right">DRIFT (%)</th>
+                <th class="text-right">DRIFT VALUE</th>
+                <th class="text-center">BOUND STATUS</th>
+                <th class="text-center">REBALANCE ACTION</th>
+              </tr>
+            </thead>
+            <tbody id="drift-tbody">
+              <!-- Injected by JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 4: STRATEGY LAB & BACKTESTING -->
+    <section class="view-content" id="view-backtest">
+      <!-- Editorial Lab Masthead -->
+      <div class="lab-masthead">
+        <div class="lab-title-group">
+          <span class="editorial-label">QUANTITATIVE RESEARCH & BACKTESTING ENGINE</span>
+          <h2 class="font-serif lab-headline">Empirical Strategy Ranking & Milestone Tracking</h2>
+          <p class="editorial-sub">All daily recommendations are persisted, monitored, and evaluated against live/historical price actions (Target 1, Target 2, Stop Loss). Dynamic weights self-iterate based on empirical Sharpe and win rates.</p>
+        </div>
+
+        <div class="lab-actions-toolbar">
+          <div class="lab-timeframe-filters" id="lab-timeframe-filters">
+            <button class="category-chip active" data-days="90">90 Days</button>
+            <button class="category-chip" data-days="60">60 Days</button>
+            <button class="category-chip" data-days="30">30 Days</button>
+            <button class="category-chip" data-days="365">1 Year</button>
+          </div>
+
+          <div class="lab-buttons-group">
+            <button class="btn btn-secondary btn-sm" id="btn-run-evaluation" title="Re-evaluate all recommendations against latest market data">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M23 4v6h-6M1 20v-6h6"></path>
+                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+              </svg>
+              <span>Evaluate Milestones</span>
+            </button>
+
+            <button class="btn btn-secondary btn-sm" id="btn-take-snapshot" title="Save today's recommendations to database">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+                <polyline points="17 21 17 13 7 13 7 21"></polyline>
+                <polyline points="7 3 7 8 15 8"></polyline>
+              </svg>
+              <span>Daily Snapshot</span>
+            </button>
+
+            <button class="btn btn-ft-primary btn-sm" id="btn-seed-simulation" title="Seed retrospective 90-day simulation using historical daily candles">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polygon points="5 3 19 12 5 21 5 3"></polygon>
+              </svg>
+              <span>Run 90D Backtest</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Lab KPI Grid -->
+      <div class="kpi-grid lab-kpis">
+        <div class="kpi-card" id="card-top-strat">
+          <div class="kpi-header">
+            <span class="kpi-label">#1 RANKED STRATEGY</span>
+            <span class="kpi-badge badge-success" id="kpi-top-strat-badge">Rank 1</span>
+          </div>
+          <div class="kpi-value-row">
+            <span class="kpi-main-number font-serif" id="kpi-top-strat-name">—</span>
+            <span class="kpi-subtext" id="kpi-top-strat-weight">Dynamic Weight: —</span>
+          </div>
+          <div class="kpi-meta-line" id="kpi-top-strat-sub">Highest risk-adjusted alpha score</div>
+        </div>
+
+        <div class="kpi-card" id="card-overall-winrate">
+          <div class="kpi-header">
+            <span class="kpi-label">OVERALL WIN RATE</span>
+            <span class="kpi-badge badge-neutral" id="kpi-winrate-badge">Empirical</span>
+          </div>
+          <div class="kpi-value-row">
+            <span class="kpi-main-number font-serif" id="kpi-winrate-val">—</span>
+            <span class="kpi-subtext" id="kpi-winrate-counts">Run evaluation to compute</span>
+          </div>
+          <div class="kpi-meta-line">Across all recorded recommendations</div>
+        </div>
+
+        <div class="kpi-card" id="card-profit-factor">
+          <div class="kpi-header">
+            <span class="kpi-label">PROFIT FACTOR</span>
+            <span class="kpi-badge badge-neutral">Gross P/L Ratio</span>
+          </div>
+          <div class="kpi-value-row">
+            <span class="kpi-main-number font-serif" id="kpi-profit-factor-val">—</span>
+            <span class="kpi-subtext" id="kpi-active-calls-val">0 Active Calls Monitored</span>
+          </div>
+          <div class="kpi-meta-line">Ratio of gross gains to gross losses</div>
+        </div>
+      </div>
+
+      <!-- Strategy Leaderboard Section -->
+      <div class="leaderboard-section">
+        <div class="panel-section-title">
+          <h3 class="font-serif">Strategy Leaderboard & Dynamic Weight Optimizer</h3>
+          <span class="editorial-sub">Strategies automatically gain or lose allocation weighting based on rolling backtested Sharpe and win rates.</span>
+        </div>
+
+        <div class="leaderboard-grid" id="leaderboard-cards-container">
+          <!-- Injected via JS -->
+        </div>
+      </div>
+
+      <!-- Thematic Models Breakdown Section -->
+      <div class="theme-models-section">
+        <div class="panel-section-title">
+          <h3 class="font-serif">Thematic Signal Alpha Performance</h3>
+          <span class="editorial-sub">Historical hit rates and profit factor by Dalal Street recommendation category.</span>
+        </div>
+
+        <div class="theme-cards-grid" id="theme-models-cards-container">
+          <!-- Injected via JS -->
+        </div>
+      </div>
+
+      <!-- Recommendation Tracking History Section -->
+      <div class="history-table-panel">
+        <div class="panel-header-with-actions">
+          <div class="panel-section-title">
+            <h3 class="font-serif">Recommendation Lifecycle Tracker</h3>
+            <span class="editorial-sub">All signals tracked from inception with entry price, milestones, and realized returns.</span>
+          </div>
+
+          <div class="table-filter-group">
+            <select class="ft-select" id="select-history-status">
+              <option value="all">All Outcomes</option>
+              <option value="ACTIVE">Active Calls Only</option>
+              <option value="TARGET_1_HIT">Target 1 Hit Only</option>
+              <option value="TARGET_2_HIT">Target 2 Hit Only</option>
+              <option value="STOP_LOSS_HIT">Stop Loss Triggered</option>
+            </select>
+
+            <select class="ft-select" id="select-history-strategy">
+              <option value="all">All Strategies & Themes</option>
+              <option value="core_satellite">Core-Satellite</option>
+              <option value="balanced_growth">Aggressive Growth</option>
+              <option value="risk_parity">All-Weather Risk Parity</option>
+              <option value="wealth_preservation">Wealth Preservation</option>
+              <option value="Oversold Deep Value">Oversold Deep Value</option>
+              <option value="Growth Compounder">Growth Compounder</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="table-responsive">
+          <table class="history-table" id="history-data-table">
+            <thead>
+              <tr>
+                <th>DATE</th>
+                <th>INSTRUMENT</th>
+                <th>STRATEGY / THEME</th>
+                <th class="text-center">ACTION</th>
+                <th class="text-right">ENTRY PRICE</th>
+                <th class="text-right">CURRENT / EXIT</th>
+                <th class="text-center">TARGET 1 (SWING)</th>
+                <th class="text-center">TARGET 2 (CONSENSUS)</th>
+                <th class="text-center">STOP LOSS</th>
+                <th class="text-right">RETURN (%)</th>
+                <th class="text-center">MILESTONE STATUS</th>
+              </tr>
+            </thead>
+            <tbody id="history-tbody">
+              <!-- Injected by JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 5: PERFORMANCE & LEDGER (INTEGRATED TRADEBOOK ANALYSER) -->
+    <section class="view-content" id="view-tradebook">
+      <div class="lab-masthead">
+        <div class="lab-title-group">
+          <span class="editorial-label">TRADEBOOK LEDGER, FIFO &amp; TIME-WEIGHTED PERFORMANCE</span>
+          <h2 class="font-serif lab-headline">Realized P&amp;L, TWR vs Nifty 50 &amp; XIRR</h2>
+          <p class="editorial-sub">Local-only Zerodha Console tradebook engine. Uploaded Excel/CSV files are quarantined inside git-ignored <code>data/tradebook/</code> and never committed.</p>
+        </div>
+        <div class="lab-actions-toolbar">
+          <div class="lab-buttons-group">
+            <label class="btn btn-secondary btn-sm tb-upload-btn">
+              <span>Upload Tradebook (.xlsx/.csv)</span>
+              <input type="file" id="tb-upload-book" accept=".xlsx,.xls,.csv" hidden>
+            </label>
+            <label class="btn btn-secondary btn-sm tb-upload-btn">
+              <span>Upload PNL_Master (.xlsx)</span>
+              <input type="file" id="tb-upload-pnl" accept=".xlsx,.xls" hidden>
+            </label>
+            <button class="btn btn-ft-primary btn-sm" id="tb-btn-refresh" type="button">Refresh Ledger Quotes</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Empty / Onboarding state when no tradebook is present locally -->
+      <div class="condensed-panel" id="tb-empty-state" style="display:none;">
+        <h3 class="font-serif">No local tradebook loaded yet</h3>
+        <p class="editorial-sub" style="margin-top:6px;">Upload your broker tradebook (<code>Book1.xlsx</code> or CSV) and optional <code>PNL_Master.xlsx</code> using the buttons above to unlock XIRR, Time-Weighted Return (NAV vs Nifty 50), FIFO closed-trade analytics, and broker cross-validation. Files remain strictly on your local disk.</p>
+      </div>
+
+      <!-- Loaded content -->
+      <div id="tb-content" style="display:none;">
+        <div class="tb-alert-banner" id="tb-gaps-banner" style="display:none;">
+          <div class="tb-alert-title">Data Gaps &amp; Validation Notes</div>
+          <ul class="tb-alert-list" id="tb-gaps-list"></ul>
+        </div>
+
+        <div class="tb-alert-banner" id="tb-fallback-panel" style="display:none;">
+          <div class="tb-alert-title">Manual Price Override (fallback quotes detected)</div>
+          <div class="tb-override-row">
+            <div id="tb-failed-pills" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
+            <input type="text" id="tb-override-sym" placeholder="SYMBOL" class="ft-select" style="width:120px;">
+            <input type="number" id="tb-override-price" placeholder="Price" step="0.01" min="0" class="ft-select" style="width:110px;">
+            <button class="btn btn-ft-primary btn-sm" id="tb-override-save" type="button">Save Override</button>
+            <span id="tb-override-msg" style="font-size:12px;"></span>
+          </div>
+        </div>
+
+        <div class="condensed-stats-grid" id="tb-kpi-grid">
+          <div class="condensed-stat-card">
+            <div class="stat-meta">TOTAL P&amp;L (REALIZED + UNR.)</div>
+            <div class="stat-value font-serif" id="tb-total-pnl">—</div>
+            <div class="stat-sub" id="tb-total-ret">—</div>
+          </div>
+          <div class="condensed-stat-card">
+            <div class="stat-meta">XIRR (MONEY-WEIGHTED)</div>
+            <div class="stat-value font-serif" id="tb-xirr">—</div>
+            <div class="stat-sub" id="tb-cagr">TWR CAGR: —</div>
+          </div>
+          <div class="condensed-stat-card">
+            <div class="stat-meta">SHARPE / SORTINO</div>
+            <div class="stat-value font-serif" id="tb-sharpe">—</div>
+            <div class="stat-sub" id="tb-sortino">Sortino: —</div>
+          </div>
+          <div class="condensed-stat-card">
+            <div class="stat-meta">MAX DRAWDOWN (NAV)</div>
+            <div class="stat-value font-serif" id="tb-max-dd">—</div>
+            <div class="stat-sub" id="tb-dd-dur">—</div>
+          </div>
+          <div class="condensed-stat-card">
+            <div class="stat-meta">FIFO WIN RATE</div>
+            <div class="stat-value font-serif" id="tb-winrate">—</div>
+            <div class="stat-sub" id="tb-pf">Profit Factor: —</div>
+          </div>
+          <div class="condensed-stat-card">
+            <div class="stat-meta">BROKER CROSS-CHECK</div>
+            <div class="stat-value font-serif" id="tb-val-status">—</div>
+            <div class="stat-sub" id="tb-val-sub">—</div>
+          </div>
+        </div>
+
+        <div class="condensed-panel">
+          <div class="condensed-panel-header">
+            <div>
+              <h3 class="font-serif">Performance Curve</h3>
+              <span class="editorial-sub" id="tb-chart-sub">Unitized Time-Weighted Return (TWR %) vs Nifty 50 — immune to deposits/withdrawals.</span>
+            </div>
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+              <button class="btn btn-secondary btn-xs active" id="tb-mode-twr" type="button">TWR % vs Nifty 50</button>
+              <button class="btn btn-secondary btn-xs" id="tb-mode-val" type="button">Value vs Invested</button>
+              <input type="date" id="tb-cagr-start" class="ft-select">
+              <span class="editorial-sub">to</span>
+              <input type="date" id="tb-cagr-end" class="ft-select">
+              <button class="btn btn-ft-primary btn-xs" id="tb-cagr-go" type="button">Period CAGR</button>
+              <span class="font-mono" id="tb-cagr-result" style="font-size:12px; font-weight:700;"></span>
+            </div>
+          </div>
+          <div style="height:310px; position:relative;">
+            <canvas id="tb-perf-chart"></canvas>
+          </div>
+        </div>
+
+        <div class="condensed-panel">
+          <div class="condensed-panel-header">
+            <div>
+              <h3 class="font-serif">Rolling Returns (TWR) &amp; FIFO Stats</h3>
+            </div>
+          </div>
+          <div class="tb-rolling-grid" id="tb-rolling-grid"></div>
+        </div>
+
+        <div class="condensed-panel">
+          <div class="condensed-panel-header">
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button class="btn btn-secondary btn-xs active" id="tb-tab-holdings" type="button">Open Holdings</button>
+              <button class="btn btn-secondary btn-xs" id="tb-tab-closed" type="button">Closed FIFO Trades</button>
+              <button class="btn btn-secondary btn-xs" id="tb-tab-symbols" type="button">By Symbol</button>
+            </div>
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+              <input type="text" id="tb-filter" placeholder="Filter symbol..." class="ft-select" style="width:160px;">
+              <a class="btn btn-secondary btn-xs" href="/api/tradebook/export/holdings.csv">Export Holdings CSV</a>
+              <a class="btn btn-secondary btn-xs" href="/api/tradebook/export/closed-trades.csv">Export Closed CSV</a>
+              <a class="btn btn-secondary btn-xs" href="/api/tradebook/export/symbols.csv">Export Symbols CSV</a>
+            </div>
+          </div>
+
+          <div class="table-responsive" id="tb-panel-holdings">
+            <table class="condensed-table">
+              <thead>
+                <tr>
+                  <th class="sortable-th" data-tb-sort="Symbol">SYMBOL</th>
+                  <th class="sortable-th text-right" data-tb-sort="Quantity">QTY</th>
+                  <th class="sortable-th text-right" data-tb-sort="Avg Price">AVG COST</th>
+                  <th class="sortable-th text-right" data-tb-sort="CMP">CMP</th>
+                  <th class="sortable-th text-right" data-tb-sort="Invested">INVESTED</th>
+                  <th class="sortable-th text-right" data-tb-sort="Current Value">VALUE</th>
+                  <th class="sortable-th text-right" data-tb-sort="Weight %">WEIGHT %</th>
+                  <th class="sortable-th text-right" data-tb-sort="Unrealized P&L">UNREALIZED P&amp;L</th>
+                  <th class="sortable-th text-right" data-tb-sort="Unrealized %">RET %</th>
+                </tr>
+              </thead>
+              <tbody id="tb-holdings-tbody"></tbody>
+            </table>
+          </div>
+
+          <div class="table-responsive" id="tb-panel-closed" style="display:none;">
+            <table class="condensed-table">
+              <thead>
+                <tr>
+                  <th>SYMBOL</th>
+                  <th>BUY DATE</th>
+                  <th>SELL DATE</th>
+                  <th class="text-right">DAYS</th>
+                  <th class="text-right">QTY</th>
+                  <th class="text-right">BUY PRICE</th>
+                  <th class="text-right">SELL PRICE</th>
+                  <th class="text-right">P&amp;L</th>
+                  <th class="text-right">RET %</th>
+                </tr>
+              </thead>
+              <tbody id="tb-closed-tbody"></tbody>
+            </table>
+          </div>
+
+          <div class="table-responsive" id="tb-panel-symbols" style="display:none;">
+            <table class="condensed-table">
+              <thead>
+                <tr>
+                  <th>SYMBOL</th>
+                  <th class="text-right">TRADES</th>
+                  <th class="text-right">BUY QTY</th>
+                  <th class="text-right">SELL QTY</th>
+                  <th class="text-right">OPEN QTY</th>
+                  <th class="text-right">VALUE</th>
+                  <th class="text-right">WEIGHT %</th>
+                  <th class="text-right">REALIZED P&amp;L</th>
+                  <th class="text-right">UNREALIZED P&amp;L</th>
+                  <th class="text-right">TOTAL P&amp;L</th>
+                </tr>
+              </thead>
+              <tbody id="tb-symbols-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL: DEEP DIVE STOCK ANALYSIS -->
+  <div class="modal-backdrop" id="deepdive-modal">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div class="modal-title-row">
+          <span class="modal-ticker font-serif" id="modal-ticker">TITAN</span>
+          <span class="modal-company-name" id="modal-company-name">Titan Company Limited</span>
+          <span class="badge" id="modal-badge-rec">STRONG BUY</span>
+        </div>
+        <button class="modal-close-btn" id="modal-close-btn">&times;</button>
+      </div>
+
+      <div class="modal-body" id="modal-content-area">
+        <!-- Populated Dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: DAILY CSV UPLOAD -->
+  <div class="modal-backdrop" id="upload-modal">
+    <div class="modal-dialog modal-sm">
+      <div class="modal-header">
+        <div>
+          <h3 class="modal-title font-serif">Upload Daily Holdings CSV</h3>
+          <p class="modal-subtitle">Import your daily broker statement (Zerodha Kite, Groww, Upstox, Angel One, ICICI Direct).</p>
+        </div>
+        <button class="modal-close-btn" id="upload-modal-close-btn">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="upload-dropzone" id="csv-dropzone">
+          <input type="file" id="csv-file-input" accept=".csv" style="display: none;">
+          <div class="dropzone-icon">
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+              <polyline points="14 2 14 8 20 8"></polyline>
+              <line x1="12" y1="18" x2="12" y2="12"></line>
+              <line x1="9" y1="15" x2="15" y2="15"></line>
+            </svg>
+          </div>
+          <p class="dropzone-title font-serif">Drag & drop your daily CSV file here</p>
+          <p class="dropzone-sub">or <span class="browse-link">browse from your computer</span></p>
+          <span class="dropzone-hint">Supports Zerodha, Groww, Upstox, Angel One, or custom CSV with LTP & Qty</span>
+        </div>
+
+        <div class="uploaded-files-manager" style="margin-top: 18px;">
+          <div class="divider"><span>SWITCH BETWEEN UPLOADED STATEMENTS</span></div>
+          <div class="modal-files-list" id="modal-files-list">
+            <!-- Populated via JS -->
+          </div>
+        </div>
+
+        <div class="sample-load-section" style="margin-top: 14px;">
+          <div class="divider"><span>OR RESTORE DEFAULT FIXTURE</span></div>
+          <button class="btn btn-secondary btn-block" id="btn-load-sample">
+            <span>Restore Benchmark Portfolio (sample_holdings.csv)</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div class="toast-container" id="toast-container"></div>
+
+  <script src="app.js"></script>
+  <script src="tradebook.js"></script>
+</body>
+</html>

@@ -1,0 +1,41 @@
+#!/bin/sh
+# Git pre-push hook to prevent pushing any commit containing private data or disallowed files.
+
+echo "Running security & privacy pre-push check..."
+
+REMOTE="$1"
+URL="$2"
+
+while read -r local_ref local_sha remote_ref remote_sha
+do
+    if [ "$local_sha" = "0000000000000000000000000000000000000000" ]; then
+        continue
+    fi
+
+    if [ "$remote_sha" = "0000000000000000000000000000000000000000" ]; then
+        RANGE="$local_sha"
+    else
+        RANGE="$remote_sha..$local_sha"
+    fi
+
+    DISALLOWED_CSVS=$(git log "$RANGE" --name-only --oneline 2>/dev/null | grep -E '\.csv$' | grep -v '^data/sample_holdings\.csv$')
+    if [ -n "$DISALLOWED_CSVS" ]; then
+        echo "================================================================"
+        echo "[PRIVACY VIOLATION] Push blocked! Commits contain disallowed CSVs:"
+        echo "$DISALLOWED_CSVS"
+        echo "================================================================"
+        exit 1
+    fi
+
+    FORBIDDEN=$(git log "$RANGE" --name-only --oneline 2>/dev/null | grep -E '\.(xlsx|xls|xlsm|ods|tsv|bak|pem|key|pfx|pkcs12|bundle|tar\.gz|zip|7z|db|sqlite|sqlite3|db-wal|db-shm)$|^\.env(\..+)?$|(credentials|client_secret|token|manual_prices|ignore_symbols)\.json$|\.local\.json$|^data/(tradebook|cache|uploads)/')
+    if [ -n "$FORBIDDEN" ]; then
+        echo "================================================================"
+        echo "[SECURITY VIOLATION] Push blocked! Commits contain forbidden files:"
+        echo "$FORBIDDEN"
+        echo "================================================================"
+        exit 1
+    fi
+done
+
+echo "Security & privacy pre-push checks passed."
+exit 0

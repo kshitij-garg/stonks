@@ -1,0 +1,63 @@
+#!/bin/sh
+# Git pre-commit hook to prevent accidental commits of private data, credentials, and real portfolio files.
+
+echo "Running security & privacy pre-commit check..."
+
+# 1. Check for forbidden file extensions and local config names
+FORBIDDEN_FILES=$(git diff --cached --name-only | grep -E '\.(xlsx|xls|xlsm|ods|tsv|bak|pem|key|pfx|pkcs12|bundle|tar\.gz|zip|7z|db|sqlite|sqlite3|db-wal|db-shm)$|^\.env(\..+)?$|(credentials|client_secret|token|manual_prices|ignore_symbols)\.json$|\.local\.json$|^data/(tradebook|cache|uploads)/')
+
+if [ -n "$FORBIDDEN_FILES" ]; then
+    echo "================================================================"
+    echo "[SECURITY VIOLATION] Commit blocked! Forbidden file types staged:"
+    echo "$FORBIDDEN_FILES"
+    echo "================================================================"
+    exit 1
+fi
+
+# 2. Check for any CSV files OTHER THAN data/sample_holdings.csv
+CSV_FILES=$(git diff --cached --name-only | grep -E '\.csv$' | grep -v '^data/sample_holdings\.csv$')
+
+if [ -n "$CSV_FILES" ]; then
+    echo "================================================================"
+    echo "[PRIVACY VIOLATION] Commit blocked! Disallowed CSV file staged:"
+    echo "$CSV_FILES"
+    echo "Only 'data/sample_holdings.csv' is permitted in the repository."
+    echo "If this is real portfolio data, NEVER commit it."
+    echo "================================================================"
+    exit 1
+fi
+
+# 3. Scan staged changes for sensitive keywords / secrets / tokens (excluding hook and rule files)
+STAGED_DIFF=$(git diff --cached -U0 -- . ':(exclude).githooks' ':(exclude).agents/rules')
+
+# Check for private keys
+if echo "$STAGED_DIFF" | grep -qE "BEGIN (RSA |OPENSSH |EC )?PRIVATE KEY"; then
+    echo "[SECURITY VIOLATION] Commit blocked! Private key detected in staged changes."
+    exit 1
+fi
+
+# Check for API keys / token patterns
+if echo "$STAGED_DIFF" | grep -qE "(ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{82}|AKIA[0-9A-Z]{16})"; then
+    echo "[SECURITY VIOLATION] Commit blocked! API key / Access token detected in staged diff."
+    exit 1
+fi
+
+# Check for broker personal/account identifiers
+if echo "$STAGED_DIFF" | grep -iqE "(Client ID|BO ID|DP ID|PAN Number|Zerodha Broking|Groww Invest Tech|Angel One Ltd)"; then
+    echo "[PRIVACY VIOLATION] Commit blocked! Broker personal/account identifiers detected in staged diff."
+    exit 1
+fi
+
+# Check for hardcoded rupee portfolio balances in static/index.html (allow ₹0 placeholder & round slider ticks)
+HTML_DIFF=$(git diff --cached -U0 -- static/index.html | grep '^+' | grep -v '^+++' | grep -E '₹[1-9][0-9,]{4,}|₹[1-9][0-9]*\.[0-9]+\s*(Cr|L|Lakhs)|₹[1-9][0-9]*\s*Cr')
+if [ -n "$HTML_DIFF" ]; then
+    echo "================================================================"
+    echo "[PRIVACY VIOLATION] Hardcoded rupee figure detected in static/index.html:"
+    echo "$HTML_DIFF"
+    echo "Use neutral placeholders (e.g. '—' or '₹0') instead of snapshot values."
+    echo "================================================================"
+    exit 1
+fi
+
+echo "Security & privacy pre-commit checks passed."
+exit 0
